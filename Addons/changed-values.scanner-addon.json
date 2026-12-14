@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "Changed values (PowerShell)",
+  "description": "Count visible changes across all matches and print up to five examples.",
+  "script": "changed-values.ps1"
+}

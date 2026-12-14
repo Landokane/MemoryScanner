@@ -1,0 +1,46 @@
+<ResourceDictionary xmlns="http://schemas.microsoft.com/winfx/2006/xaml/presentation"
+                    xmlns:x="http://schemas.microsoft.com/winfx/2006/xaml">
+  <!-- Dark palette. Keys are shared with Light.xaml; the Theme helper swaps the whole file at runtime. -->
+  <SolidColorBrush x:Key="RowGreen" Color="#24452F"/>
+  <SolidColorBrush x:Key="RowYellow" Color="#4A4423"/>
+  <SolidColorBrush x:Key="RowOrange" Color="#4F3520"/>
+  <SolidColorBrush x:Key="RowRed" Color="#522626"/>
+  <SolidColorBrush x:Key="RowPurple" Color="#3C2A50"/>
+  <SolidColorBrush x:Key="RowBlue" Color="#22384F"/>
+  <SolidColorBrush x:Key="Bg" Color="#2A2C2D"/>
+  <SolidColorBrush x:Key="Panel" Color="#303234"/>
+  <SolidColorBrush x:Key="Line" Color="#4C5053"/>
+  <SolidColorBrush x:Key="Muted" Color="#A0ACB0"/>
+  <SolidColorBrush x:Key="Ink" Color="#D9E0E2"/>
+  <SolidColorBrush x:Key="Accent" Color="#7CC4C1"/>
+  <SolidColorBrush x:Key="AccentInk" Color="#172A29"/>
+  <SolidColorBrush x:Key="Field" Color="#1E2021"/>
+  <SolidColorBrush x:Key="ButtonBorder" Color="#161718"/>
+  <SolidColorBrush x:Key="HeaderBg" Color="#404345"/>
+  <SolidColorBrush x:Key="TabBg" Color="#2E3032"/>
+  <SolidColorBrush x:Key="Selected" Color="#2B3A3C"/>
+  <SolidColorBrush x:Key="GridAlt" Color="#232527"/>
+  <SolidColorBrush x:Key="Danger" Color="#E06A6A"/>
+  <SolidColorBrush x:Key="Positive" Color="#5CC27D"/>
+  <SolidColorBrush x:Key="Warning" Color="#E0B455"/>
+  <SolidColorBrush x:Key="Link" Color="#9CC9F2"/>
+  <SolidColorBrush x:Key="HeadInk" Color="#E3ECEB"/>
+  <SolidColorBrush x:Key="Bevel" Color="#63676A"/>
+  <SolidColorBrush x:Key="GridBg" Color="#1E2021"/>
+  <LinearGradientBrush x:Key="TitleBand" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#223938" Offset="0"/>
+    <GradientStop Color="#0E1B1A" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="ToolBand" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#404345" Offset="0"/>
+    <GradientStop Color="#2E3032" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="ButtonFill" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#4D5053" Offset="0"/>
+    <GradientStop Color="#37393B" Offset="1"/>
+  </LinearGradientBrush>
+  <LinearGradientBrush x:Key="PressedFill" StartPoint="0,0" EndPoint="0,1">
+    <GradientStop Color="#27292A" Offset="0"/>
+    <GradientStop Color="#393C3E" Offset="1"/>
+  </LinearGradientBrush>
+</ResourceDictionary>

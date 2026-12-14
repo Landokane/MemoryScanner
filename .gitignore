@@ -1,0 +1,16 @@
+bin/
+obj/
+.vs/
+TestResults/
+publish/
+dump/
+*.user
+*.dmp
+*.mdmp
+*.msnap
+*.exe
+*.pdb
+*.zip
+.env
+.env.*
+appsettings.local.json

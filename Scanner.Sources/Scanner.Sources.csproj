@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><ItemGroup><ProjectReference Include="../Scanner.Core/Scanner.Core.csproj" /></ItemGroup></Project>

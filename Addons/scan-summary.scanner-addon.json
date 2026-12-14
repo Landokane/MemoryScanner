@@ -1,0 +1,6 @@
+{
+  "version": 1,
+  "name": "Match summary (Lua)",
+  "description": "Count all matching rows and list up to five offsets and their current values.",
+  "script": "scan-summary.lua"
+}

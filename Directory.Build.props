@@ -1,0 +1,9 @@
+<Project>
+  <PropertyGroup>
+    <ScannerFramework Condition="'$(ScannerFramework)' == ''">net8.0</ScannerFramework>
+    <TargetFramework>$(ScannerFramework)</TargetFramework>
+    <ImplicitUsings>enable</ImplicitUsings>
+    <Nullable>enable</Nullable>
+    <NuGetAudit>false</NuGetAudit>
+  </PropertyGroup>
+</Project>
