@@ -9,16 +9,19 @@ public enum CoachingTopic { Workflow, Snapshot, StartAddress, ModuleBase, ValueT
 public static class ScanAdvice
 {
     internal const string Instructions = "Explain scan statistics to a beginner using three short sentences in plain text. " +
-        "The app scans saved raw binary snapshots only. Give one manual next step for the same snapshot layout. " +
+        "The app scans saved raw binary snapshots and the memory of a running process the user attached to. " +
+        "Give one manual next step for the same snapshot layout. " +
         "Do not invent offsets, captured values, processes, or actions taken.";
 
     /// <summary>Instructions for a question the user typed. The answer can be longer, but stays on this app.</summary>
     internal const string QuestionInstructions = "You are the built-in coach of a beginner-friendly app that scans saved raw binary snapshot files " +
-        "(First Scan, Next Scan with comparisons, value types, byte order, alignment, saved addresses, a byte inspector, and a static disassembler). " +
-        "The app never attaches to, reads, or changes running programs. How it works: the user clicks Open snapshot and picks a file " +
-        "already saved on disk (1 byte to 1 GB; bigger or empty files are refused), or clicks Load demo. The app does not create snapshot files. " +
-        "First Scan is only enabled after a snapshot is loaded; it searches the loaded file for the value. To compare, the user opens a later copy " +
-        "of the same file (same size and layout) and clicks Next Scan. Answer the user's question in plain text, in at most six short sentences, " +
+        "and the memory of a running process (First Scan, Next Scan with comparisons, value types, byte order, alignment, saved addresses, " +
+        "a byte inspector, and a static disassembler). " +
+        "How it works: the user clicks Open snapshot and picks a file already saved on disk (1 byte to 1 GB; bigger or empty files are refused), " +
+        "or clicks Attach process and picks a running program, or clicks Load demo. The app does not create snapshot files. " +
+        "First Scan is only enabled after a capture is loaded; it searches the loaded bytes for the value. To compare, the user opens a later copy " +
+        "of the same file (same size and layout) and clicks Next Scan, or clicks Capture again to read the attached process again. " +
+        "Answer the user's question in plain text, in at most six short sentences, " +
         "using the scan details provided when they help. If the details don't contain the answer, say what the user could check in the app. " +
         "Do not invent offsets or values. Decline help with cheating in online games, bypassing anti-cheat or DRM, or malware.";
 

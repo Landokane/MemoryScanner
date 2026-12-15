@@ -2,6 +2,7 @@ using System.ComponentModel;
 using System.Text.Json;
 using Toys.Core;
 using Toys.Core.Disassembly;
+using Toys.Core.Live;
 using Toys.Sources;
 using ScanType = Toys.Core.ValueType;
 
@@ -9,6 +10,8 @@ const string usage = """
     Toys.Cli <snapshot> [--type Int32] [--value 100]
       [--next <snapshot> --compare Decreased [--next-value 75]]
       [--endian little|big] [--unaligned] [--csv <path>] [--script-data <path>] [--addon <path>]
+    Toys.Cli --attach <pid|process name> [--type Int32] [--value 100] [--recapture] [--compare Decreased]
+      [--write <address>=<value>] [--endian little|big] [--unaligned] [--csv <path>]
     Toys.Cli --debug-feed-demo
     Toys.Cli --demo [--csv <path>] [--script-data <path>] [--addon <path>]
     Toys.Cli --disasm <file.exe|file.dll|demo> [--at <address|offset|name>] [--count 40]
@@ -18,6 +21,8 @@ const string usage = """
     Without --value, the first scan uses Unknown.
     Comparisons for --next: Exact, Changed, Unchanged, Increased, Decreased, BiggerThan, SmallerThan,
       Between (--next-value 10..20), IncreasedBy, DecreasedBy (--next-value is the amount).
+    --attach reads the memory of a running process. --recapture reads it again and compares the two readings.
+    --write puts a value at an address in that process, in the type given by --type.
     --overview prints headers, protections, section entropy, and hashes as JSON.
     --report writes a Markdown or HTML report (by the file extension) to a new file.
     Types: Int8, UInt8, Int16, UInt16, Int32, UInt32, Int64, UInt64, Float32, Float64.
@@ -39,25 +44,40 @@ try
     if (args[0] == "--overview") return await Overview(args[1..]);
     if (args[0] == "--report") return await Report(args[1..]);
     var demo = args[0] == "--demo";
-    if (!demo && args[0].StartsWith("--")) throw new ArgumentException("Supply a raw snapshot path first.");
+    string? attachTo = null;
+    string[] rest = args[1..];
+    if (args[0] == "--attach")
+    {
+        if (args.Length < 2) throw new ArgumentException("Supply a process number or name after --attach.");
+        attachTo = args[1];
+        rest = args[2..];
+    }
+    else if (!demo && args[0].StartsWith("--")) throw new ArgumentException("Supply a raw snapshot path first.");
 
     var parameters = new Dictionary<string, string>();
     var unaligned = false;
-    for (var index = 1; index < args.Length; index++)
+    var recapture = false;
+    for (var index = 0; index < rest.Length; index++)
     {
-        var key = args[index];
+        var key = rest[index];
         if (key == "--unaligned")
         {
             if (unaligned || demo) throw new ArgumentException("Unexpected --unaligned.");
             unaligned = true;
             continue;
         }
+        if (key == "--recapture")
+        {
+            if (recapture) throw new ArgumentException("Unexpected --recapture.");
+            recapture = true;
+            continue;
+        }
         if ((demo && key is not ("--csv" or "--script-data" or "--addon")) ||
-            key is not ("--type" or "--value" or "--next" or "--compare" or "--next-value" or "--endian" or "--csv" or "--script-data" or "--addon"))
+            key is not ("--type" or "--value" or "--next" or "--compare" or "--next-value" or "--endian" or "--csv" or "--script-data" or "--addon" or "--write"))
             throw new ArgumentException($"Unknown option {key}.");
-        if (++index >= args.Length || args[index].StartsWith("--"))
+        if (++index >= rest.Length || rest[index].StartsWith("--"))
             throw new ArgumentException($"Supply a value for {key}.");
-        if (!parameters.TryAdd(key, args[index]))
+        if (!parameters.TryAdd(key, rest[index]))
             throw new ArgumentException($"Duplicate option {key}.");
     }
 
@@ -73,6 +93,7 @@ try
     var compareText = parameters.GetValueOrDefault("--compare");
     if (!hasNext && (compareText is not null || nextValue is not null))
         throw new ArgumentException("--compare and --next-value require --next.");
+    if (recapture && attachTo is null) throw new ArgumentException("--recapture works with --attach.");
 
     var comparison = CompareMode.Decreased;
     if (hasNext)
@@ -85,20 +106,47 @@ try
                 ? $"--compare {comparison} needs --next-value{(comparison == CompareMode.Between ? " as low..high" : "")}."
                 : $"--next-value doesn't apply to --compare {comparison}.");
     }
+    else if (recapture)
+    {
+        // A second reading of the same process: the candidates are the ones that changed.
+        comparison = CompareMode.Changed;
+    }
 
-    ISnapshotSource firstSource = demo ? new DemoSource(false) : new RawFileSource(args[0]);
+    ProcessSession? process = null;
+    ISnapshotSource firstSource;
+    if (demo) firstSource = new DemoSource(false);
+    else if (attachTo is not null)
+    {
+        var found = ProcessSession.Find(attachTo)
+            ?? throw new ArgumentException($"No running process matches \"{attachTo}\".");
+        process = ProcessSession.Attach(found.Id, allowWrite: parameters.ContainsKey("--write"));
+        firstSource = new LiveProcessSource(process);
+    }
+    else firstSource = new RawFileSource(args[0]);
+
     var snapshot = await firstSource.ReadAsync();
-    var session = new ScanSession();
+    var scan = new ScanSession();
     var options = new ScanOptions(type, endian == "little", !unaligned);
     var value = demo ? "100" : parameters.GetValueOrDefault("--value");
-    var result = session.First(snapshot, options, value is null ? CompareMode.Unknown : CompareMode.Exact, value);
+    var result = scan.First(snapshot, options, value is null ? CompareMode.Unknown : CompareMode.Exact, value);
     var firstCount = result.Count;
 
-    if (demo || hasNext)
+    if (demo || hasNext || recapture)
     {
-        ISnapshotSource nextSource = demo ? new DemoSource(true) : new RawFileSource(nextPath!);
+        ISnapshotSource nextSource = demo ? new DemoSource(true)
+            : recapture && process is not null ? new LiveProcessSource(process)
+            : new RawFileSource(nextPath!);
         snapshot = await nextSource.ReadAsync();
-        result = session.Next(snapshot, options, comparison, nextValue);
+        result = scan.Next(snapshot, options, comparison, nextValue);
+    }
+
+    if (parameters.TryGetValue("--write", out var writeSpec) && process is not null)
+    {
+        var at = writeSpec.IndexOf('=');
+        if (at < 0) throw new ArgumentException("--write needs <address>=<value>, such as --write 0x140001040=100.");
+        var address = NumericText.Address(writeSpec[..at]);
+        var written = ProcessWriter.WriteValue(process, address, type, endian == "little", writeSpec[(at + 1)..]);
+        Console.WriteLine($"Wrote {written} byte{(written == 1 ? "" : "s")} at 0x{address:X}.");
     }
 
     if (parameters.TryGetValue("--csv", out var output))

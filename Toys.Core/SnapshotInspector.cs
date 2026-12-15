@@ -38,9 +38,13 @@ public sealed class SnapshotInspector
     public int Resolve(string input, bool address)
     {
         var number = NumericText.Address(input);
-        if (address && number < _snapshot.Start)
-            throw new ArgumentException("That address is before the start of the saved snapshot.");
-        var offset = address ? number - _snapshot.Start : number;
+        ulong offset;
+        if (address)
+        {
+            if (!_snapshot.TryOffsetAt(number, out offset))
+                throw new ArgumentException("That address is not in the open capture.");
+        }
+        else offset = number;
         if (offset >= (ulong)Length) throw new ArgumentException("That position is outside the saved snapshot.");
         return (int)offset;
     }
@@ -48,7 +52,7 @@ public sealed class SnapshotInspector
     public string Address(int offset)
     {
         ValidateOffset(offset);
-        return $"0x{_snapshot.Start + (ulong)offset:X}";
+        return $"0x{_snapshot.AddressAt((ulong)offset):X}";
     }
 
     public IReadOnlyList<ByteRow> ReadPage(int offset)

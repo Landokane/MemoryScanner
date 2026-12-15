@@ -92,7 +92,7 @@ public static class SavedAddresses
     }
 
     public static string AddressText(Snapshot? snapshot, SavedAddress entry) =>
-        snapshot is null || entry.FileOffset >= (ulong)snapshot.Bytes.Length ? "" : $"0x{snapshot.Start + entry.FileOffset:X}";
+        snapshot is null || entry.FileOffset >= (ulong)snapshot.Bytes.Length ? "" : $"0x{snapshot.AddressAt(entry.FileOffset):X}";
 
     public static string Clean(string description)
     {

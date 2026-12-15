@@ -5,7 +5,7 @@ namespace Toys.Core;
 /// <summary>
 /// How a static pointer scan runs over a saved snapshot. Everything is read-only: the snapshot's bytes are treated as a
 /// memory image, and the scan looks for chains of pointers that lead to a target address, the way Cheat Engine's pointer
-/// scanner does — but only on bytes already saved to a file, never on a running process.
+/// scanner does. It runs over the bytes of a capture, which may be a saved file or a reading of a live process.
 /// </summary>
 public sealed record PointerScanOptions(
     int PointerSize = 8,
@@ -69,13 +69,12 @@ public static class PointerScan
         snapshot.Validate();
         options.Validate();
 
-        var start = snapshot.Start;
-        var end = start + (ulong)snapshot.Bytes.Length;
-        if (target < start || target >= end)
+        var (lowAddress, highAddress) = snapshot.CapturedRange();
+        if (!snapshot.PointsInside(target))
             throw new ArgumentException("The target address is outside the saved snapshot.");
 
-        var staticStart = options.StaticStart ?? start;
-        var staticEnd = options.StaticEnd ?? end;
+        var staticStart = options.StaticStart ?? lowAddress;
+        var staticEnd = options.StaticEnd ?? highAddress + 1;
         if (staticEnd <= staticStart) throw new ArgumentException("The static region is empty. Give a start below its end.");
 
         var index = BuildIndex(snapshot, options, cancellation);
@@ -108,7 +107,9 @@ public static class PointerScan
                         if (results.Count >= options.MaxResults) break;
                     }
                     // An intermediate link must itself be a readable pointer slot so the next level can land on it.
-                    if (level < options.MaxDepth && address + (ulong)options.PointerSize <= end && visited.Add(address))
+                    if (level < options.MaxDepth && snapshot.PointsInside(address) &&
+                        snapshot.TryOffsetAt(address, out var linkOffset) &&
+                        linkOffset + (ulong)options.PointerSize <= (ulong)snapshot.Bytes.Length && visited.Add(address))
                         next.Add((address, path));
                 }
                 if (results.Count >= options.MaxResults) break;
@@ -135,17 +136,15 @@ public static class PointerScan
     {
         ArgumentNullException.ThrowIfNull(snapshot);
         ArgumentNullException.ThrowIfNull(path);
-        var start = snapshot.Start;
         var bytes = snapshot.Bytes.Span;
-        var end = start + (ulong)bytes.Length;
         var current = path.Base;
         foreach (var offset in path.Offsets)
         {
-            if (current < start || current + (ulong)pointerSize > end) return null;
-            var at = (int)(current - start);
+            if (!snapshot.TryOffsetAt(current, out var at)) return null;
+            if (at + (ulong)pointerSize > (ulong)bytes.Length) return null;
             var stored = pointerSize == 8
-                ? BinaryPrimitives.ReadUInt64LittleEndian(bytes.Slice(at, 8))
-                : BinaryPrimitives.ReadUInt32LittleEndian(bytes.Slice(at, 4));
+                ? BinaryPrimitives.ReadUInt64LittleEndian(bytes.Slice((int)at, 8))
+                : BinaryPrimitives.ReadUInt32LittleEndian(bytes.Slice((int)at, 4));
             current = stored + (ulong)offset;
         }
         return current;
@@ -153,11 +152,11 @@ public static class PointerScan
 
     private static PointerIndex BuildIndex(Snapshot snapshot, PointerScanOptions options, CancellationToken cancellation)
     {
-        var start = snapshot.Start;
         var bytes = snapshot.Bytes.Span;
-        var end = start + (ulong)bytes.Length;
+        var (lowAddress, highAddress) = snapshot.CapturedRange();
         // A stored pointer is only useful when it, plus an offset, can reach a slot inside the snapshot.
-        var low = start >= (ulong)options.MaxOffset ? start - (ulong)options.MaxOffset : 0;
+        var low = lowAddress >= (ulong)options.MaxOffset ? lowAddress - (ulong)options.MaxOffset : 0;
+        var high = highAddress;
         var size = options.PointerSize;
         var step = options.Alignment;
 
@@ -171,9 +170,9 @@ public static class PointerScan
             var stored = size == 8
                 ? BinaryPrimitives.ReadUInt64LittleEndian(bytes.Slice(offset, 8))
                 : BinaryPrimitives.ReadUInt32LittleEndian(bytes.Slice(offset, 4));
-            if (stored < low || stored >= end) continue;
+            if (stored < low || stored > high) continue;
             values.Add(stored);
-            addresses.Add(start + (ulong)offset);
+            addresses.Add(snapshot.AddressAt((ulong)offset));
         }
 
         var valueArray = values.ToArray();

@@ -11,14 +11,39 @@ Its scan and PE analysis operate on files on disk:
 
 The Attach debug workflow reads a .msnap file exported by a cooperating development build. System Inspection can query standard Windows counters and driver metadata.
 
+## Attaching to a running process
+
+`Toys.Core/Live/` holds the live attacher:
+| File | What's in it |
+|---|---|
+| `Native.cs` | The Windows calls: OpenProcess, ReadProcessMemory, WriteProcessMemory, VirtualProtectEx, VirtualQueryEx, EnumProcessModulesEx, GetModuleInformation, GetModuleBaseNameW. Uses `LibraryImport`, so the project needs `AllowUnsafeBlocks`. |
+| `ProcessSession.cs` | The handle on a target: modules, regions, reading, writing. `ListProcesses` and `Find` pick the target. |
+| `MemoryMap.cs` | Maps a position in the captured buffer back to the address it had in the process, and to the module that held it. |
+| `ProcessWriter.cs` | Turns a typed value into the bytes to write, and writes them. |
+
+`Toys.Sources/LiveProcessSource.cs` reads a target's memory as an `ISnapshotSource`, so the scanner cannot tell it apart from a saved file.
+
+**A live capture holds several separate regions, not one flat run of bytes.** `Snapshot` therefore carries an optional `MemoryMap`, and every place that turns an offset into an address goes through `Snapshot.AddressAt` and `Snapshot.ModuleBaseAt` instead of adding to `Start`. `Snapshot.Map` is null for a saved file, so file captures behave exactly as before.
+
+**The capture layout is decided once and reused.** A running process keeps growing, so a fresh choice each time would move every position and the comparison between two readings would mean nothing. `ProcessSession.PlanCapture` picks the regions once; `Capture(layout)` reads them again and fills any region that cannot be read this time with zeros, so the buffer keeps its size. `LiveProcessSource` holds the layout and only re-plans when `Replan()` is called.
+
+**Region order in the plan:** modules first, then the heap, then mapped files. A process keeps more memory than the app will hold at once, and the low addresses alone would fill the buffer with memory of no interest while leaving the heap out. `CaptureResult` reports what was left out.
+
+**Reads are done in 64 KiB chunks.** A whole-region read fails outright when one page inside it cannot be read, which loses the whole region. Chunking keeps the rest.
+
+Windows notes that cost time to find:
+- `GetModuleBaseNameW` is exported by **psapi.dll**, not kernel32.dll. kernel32 only has the `K32GetModuleBaseNameW` alias.
+- `LibraryImport` uses the entry point name exactly as written when the parameter is a byte array, so the `W` suffix has to be spelled out.
+- `ReadProcessMemory` fills the caller's buffer, so the buffer must be passed as a pointer. Passing `buffer.AsSpan(offset).ToArray()` hands the call a copy and the bytes land in the copy and are thrown away.
+
 ## Projects
 | Project | What's in it |
 |---|---|
-| `Scanner.Core` | All the logic, with no UI. Scanning (`ScanSession.cs`, `ScanLayout`, `ScanFormula`), saved addresses, capture tools (`CaptureTools.cs`), AI prompt building (`ScanAdvice.cs`, `ScriptWriter`), and the static disassembler in `Disassembly/`: `PeImage`, `CodeAnalysis`, `FunctionGraph`, `PeOverview`, `ExpressionCalculator`, `NotesDatabase`, and `DisasmCommand`. |
-| `Scanner.Sources` | Snapshot loaders: `RawFileSource` and the `DemoSource` demo data. |
-| `Scanner.App` | The WPF app. Windows: `MainWindow` (the scanner), `CaptureToolsWindow`, `DisassemblerWindow`, `InspectorWindow`, `AddonWindow`, and `SettingsWindow`. `AiConnection` handles Ollama, OpenAI, and Anthropic. `HelpBubble` shows the pop-up help for the **?** buttons. |
-| `Scanner.Cli` | A command-line scanner. `--help` exits 1 on purpose. |
-| `Scanner.Tests` | MSTest suite: 76 tests. |
+| `Scanner.Core` | All the logic, with no UI. Scanning (`ScanSession.cs`, `ScanLayout`, `ScanFormula`), saved addresses, capture tools (`CaptureTools.cs`), AI prompt building (`ScanAdvice.cs`, `ScriptWriter`), the live attacher (`Live/`), and the static disassembler in `Disassembly/`: `PeImage`, `CodeAnalysis`, `FunctionGraph`, `PeOverview`, `ExpressionCalculator`, `NotesDatabase`, and `DisasmCommand`. |
+| `Scanner.Sources` | Snapshot loaders: `RawFileSource`, `LiveProcessSource`, and the `DemoSource` demo data. |
+| `Scanner.App` | The WPF app. Windows: `MainWindow` (the scanner), `CaptureToolsWindow`, `DisassemblerWindow`, `InspectorWindow`, `AddonWindow`, `ProcessPickerWindow`, `WriteValueWindow`, and `SettingsWindow`. `AiConnection` handles Ollama, OpenAI, and Anthropic. `HelpBubble` shows the pop-up help for the **?** buttons. |
+| `Scanner.Cli` | A command-line scanner. `--help` exits 1 on purpose. `--attach <pid\|name>`, `--recapture`, and `--write <address>=<value>` work on a running process. |
+| `Scanner.Tests` | MSTest suite. |
 
 ## Build, test, publish
 Every command needs `-p:ScannerFramework=net10.0`, because only the .NET 10 SDK is installed.
@@ -64,6 +89,8 @@ Publish `Scanner.Cli` the same way, with `-o publish/cli`.
 - API keys stay in memory only and are never written to disk.
 - AI prompts send scan totals and the user's question, never snapshot bytes, values, addresses, or file names.
 - The AI system prompts decline cheating in online games, anti-cheat or DRM bypass, and malware.
+- The live attacher reads and writes only the target process. Nothing is written to any file in the target's folder, and no code is injected into the target.
+- The CLI's `--write` needs the same rights as an elevated session, and refuses to open a process it cannot open.
 
 ## Not verified
 The newest windows were checked with off-screen WPF tests, not clicked through on screen.

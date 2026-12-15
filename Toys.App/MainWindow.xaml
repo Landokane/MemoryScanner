@@ -128,6 +128,8 @@
           </StackPanel>
           <WrapPanel Margin="0,4,0,5">
             <Button x:Name="OpenButton" Content="_Open snapshot" Click="OpenClick" Margin="0,0,7,0" ToolTip="Choose a saved raw binary file to scan."/>
+            <Button x:Name="AttachProcessButton" Content="Attach _process" Click="AttachProcessClick" Margin="0,0,7,0"
+              ToolTip="Open a running program and read its memory. You can allow writing values back into it."/>
             <Button x:Name="AttachDebugButton" Content="_Attach debug" Click="AttachDebugClick" Margin="0,0,7,0"
               ToolTip="Connect to an application that publishes Toys debug snapshots."/>
             <Button x:Name="DemoButton" Content="Load _demo" Click="DemoClick" Margin="0,0,7,0" ToolTip="Load a practice capture and fill in the scan settings."/>
@@ -135,6 +137,13 @@
             <Button x:Name="InspectButton" Content="Inspect bytes" Click="InspectClick" Margin="7,0,0,0" ToolTip="Browse the saved bytes. Select a result first to jump to its exact offset."/>
             <Button x:Name="InspectorInfo" Style="{StaticResource HelpButton}" Tag="Inspector" Click="HelpClick" ToolTip="Learn how to inspect a candidate’s bytes." AutomationProperties.Name="Help with the Snapshot Inspector"/>
           </WrapPanel>
+          <StackPanel x:Name="LiveProcessControls" Orientation="Horizontal" Visibility="Collapsed" Margin="0,0,0,4">
+            <Button x:Name="CaptureLiveButton" Content="_Capture again" Click="CaptureLiveClick" Margin="0,0,6,0"
+              ToolTip="Read the process memory again, so the next comparison sees what changed since the last reading."/>
+            <Button x:Name="DetachLiveButton" Content="_Detach" Click="DetachLiveClick" Margin="0,0,10,0"
+              ToolTip="Close the process. The last capture stays available."/>
+            <TextBlock x:Name="LiveProcessName" Foreground="{DynamicResource Muted}" VerticalAlignment="Center"/>
+          </StackPanel>
           <StackPanel x:Name="DebugProcessControls" Orientation="Horizontal" Visibility="Collapsed" Margin="0,0,0,4">
             <Button x:Name="CaptureDebugButton" Content="_Capture again" Click="CaptureDebugClick" Margin="0,0,6,0"/>
             <Button x:Name="DetachDebugButton" Content="_Detach" Click="DetachDebugClick"/>
@@ -292,6 +301,7 @@
                     <MenuItem Header="Inspect bytes here" Click="InspectClick"/>
                     <MenuItem Header="Show in hex view" Tag="Hex" Click="ToolsClick"/>
                     <MenuItem Header="Structure view from here" Tag="Struct" Click="ToolsClick"/>
+                    <MenuItem Header="Write value here…" Click="WriteMatchClick"/>
                     <MenuItem Header="Copy file offset" Tag="FileOffset" Click="CopyMatchClick"/>
                     <MenuItem Header="Copy address" Tag="Address" Click="CopyMatchClick"/>
                   </ContextMenu>
@@ -322,6 +332,8 @@
                 <Button x:Name="AddManualButton" Content="Add address manually…" Click="AddManualClick" Margin="0,0,6,0"
                   ToolTip="Type a file offset or address yourself, with its type and a description."/>
                 <Button x:Name="RemoveSavedButton" Style="{StaticResource DangerButton}" Content="Remove" Click="RemoveSavedClick" Margin="0,0,10,0" ToolTip="Remove the selected saved addresses."/>
+                <Button x:Name="WriteSavedButton" Content="Write value…" Click="WriteSavedClick" Margin="0,0,6,0"
+                  ToolTip="Write a new value into the attached process at the selected saved address."/>
                 <Button x:Name="SaveListButton" Content="Save list…" Click="SaveListClick" Margin="0,0,6,0" ToolTip="Save these addresses and labels to a JSON file."/>
                 <Button x:Name="LoadListButton" Content="Load list…" Click="LoadListClick" ToolTip="Load a list you saved earlier. Values are read from the open capture."/>
               </WrapPanel>

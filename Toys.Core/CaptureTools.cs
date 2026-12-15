@@ -63,7 +63,7 @@ public sealed class HexDocument : IList, IReadOnlyList<HexLine>
                 text.Append(span[i] is >= 0x20 and < 0x7F ? (char)span[i] : '.');
                 if (_previous is not null && _previous.Bytes.Span[start + i] != span[i]) changed = true;
             }
-            return new(start, $"{start:X8}", $"{_snapshot.Start + (ulong)start:X}", hex.ToString().TrimEnd(), text.ToString(), changed,
+            return new(start, $"{start:X8}", $"{_snapshot.AddressAt((ulong)start):X}", hex.ToString().TrimEnd(), text.ToString(), changed,
                 _marks.TryGetValue(index, out var marks) ? marks : "");
         }
     }
@@ -76,8 +76,8 @@ public sealed class HexDocument : IList, IReadOnlyList<HexLine>
         var number = NumericText.Address(text);
         if (address)
         {
-            if (number < _snapshot.Start) throw new ArgumentException("That address is before the capture's start address.");
-            number -= _snapshot.Start;
+            if (!_snapshot.TryOffsetAt(number, out number))
+                throw new ArgumentException("That address is not in the open capture.");
         }
         if (number >= (ulong)Length) throw new ArgumentException($"That's past the end of the capture (it has {Length:N0} bytes).");
         return (int)number;
@@ -292,7 +292,7 @@ public static class StructureView
             if (left >= 8 && position % 8 == 0 && (offset + position) % 8 == 0)
             {
                 var raw = BitConverter.ToUInt64(bytes.Slice(position, 8));
-                if (snapshot.Start > 0 && raw >= snapshot.Start && raw - snapshot.Start < (ulong)snapshot.Bytes.Length)
+                if (snapshot.PointsInside(raw))
                 {
                     fields.Add(new(position, $"ptr_{position:X2}", ValueType.UInt64, 0, true));
                     position += 8;
@@ -346,8 +346,9 @@ public static class StructureView
         if (field.Type is not (ValueType.UInt64 or ValueType.Int64) || at < 0 || at + 8 > snapshot.Bytes.Length) return "";
         var format = new ValueFormat(field.Type, littleEndian);
         var raw = format.ReadRaw(snapshot.Bytes.Span.Slice((int)at, 8));
-        return snapshot.Start > 0 && raw >= snapshot.Start && raw - snapshot.Start < (ulong)snapshot.Bytes.Length
-            ? $"points inside this capture, at file offset 0x{raw - snapshot.Start:X}" : "";
+        if (!snapshot.PointsInside(raw)) return "";
+        return snapshot.TryOffsetAt(raw, out var offset)
+            ? $"points inside this capture, at file offset 0x{offset:X}" : "";
     }
 
     public static StructField Validate(StructField field)
@@ -397,7 +398,7 @@ public static class ScriptWriter
     };
 
     public static string Instructions(ScriptLanguage language) =>
-        $"You write small {language} scripts for a file-based analysis app. Reply with only the script: no explanation outside comments, no Markdown fences. " +
+        $"You write small {language} scripts for an analysis app that reads saved snapshots and the memory of an attached process. Reply with only the script: no explanation outside comments, no Markdown fences. " +
         "The script receives one argument: the path to a UTF-8 CSV of scan results with this header: " + ScanCsv.Header +
         " (there may be a sixth Type column when several types were scanned). Values and addresses are text; addresses are hex like 0x140001040. " +
         "Read that CSV, do what the user asks, and print the result to standard output as readable text. " +

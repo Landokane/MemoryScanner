@@ -2,6 +2,7 @@ using System.Buffers.Binary;
 using System.Collections;
 using System.Globalization;
 using System.Text;
+using Toys.Core.Live;
 
 namespace Toys.Core;
 
@@ -238,9 +239,9 @@ public sealed class ScanResult
         {
             if (!_candidates[index]) continue;
             var (offset, kind) = Layout.Locate(index);
-            var address = Snapshot.Start + (ulong)offset;
+            var address = Snapshot.AddressAt((ulong)offset);
             matches.Add(new(Hex((ulong)offset), Hex(address),
-                Snapshot.ModuleBase is ulong moduleBase ? Relative(address, moduleBase) : "",
+                Snapshot.ModuleBaseAt((ulong)offset) is ulong moduleBase ? Relative(address, moduleBase) : "",
                 Layout.Print(bytes, offset, kind),
                 _previous is null ? "" : Layout.Print(oldBytes, offset, kind),
                 Layout.IsMulti ? ValueTypes.Label(Layout.Types[kind]) : ""));
@@ -253,13 +254,68 @@ public sealed class ScanResult
         address >= moduleBase ? Hex(address - moduleBase) : "-" + Hex(moduleBase - address);
 }
 
-public sealed record Snapshot(string Name, ReadOnlyMemory<byte> Bytes, ulong Start = 0, ulong? ModuleBase = null)
+public sealed record Snapshot(string Name, ReadOnlyMemory<byte> Bytes, ulong Start = 0, ulong? ModuleBase = null, MemoryMap? Map = null)
 {
     /// <summary>1 GiB. Offsets stay well inside int range, so offset + value width can never overflow.</summary>
     public const int MaxBytes = 1024 * 1024 * 1024;
 
     /// <summary>The limit as people read it.</summary>
     public const string MaxText = "1 GB";
+
+    /// <summary>
+    /// The address for a position in the capture. A saved file is one flat run of bytes, so its address is
+    /// the start plus the offset. A live capture is several separate regions, so the map says where each one was.
+    /// </summary>
+    public ulong AddressAt(ulong offset) => Map is null ? Start + offset : Map.AddressAt(offset);
+
+    /// <summary>The position in the capture for an address, or false when the address is not in the capture.</summary>
+    public bool TryOffsetAt(ulong address, out ulong offset)
+    {
+        if (Map is null)
+        {
+            if (address < Start) { offset = 0; return false; }
+            offset = address - Start;
+            return true;
+        }
+        if (Map.TryOffsetAt(address, out var found)) { offset = (ulong)found; return true; }
+        offset = 0;
+        return false;
+    }
+
+    /// <summary>The module that holds a position in the capture, and the base it is measured from.</summary>
+    public (string Module, ulong ModuleBase) ModuleAt(ulong offset)
+    {
+        if (Map is null) return ("", ModuleBase ?? 0);
+        var (module, moduleBase) = Map.ModuleAt((int)offset);
+        return (module, moduleBase);
+    }
+
+    /// <summary>
+    /// The base the module offset is measured from at a position in the capture, or null when there is none.
+    /// A saved file has one base for the whole file; a live capture has one per module.
+    /// </summary>
+    public ulong? ModuleBaseAt(ulong offset)
+    {
+        if (Map is null) return ModuleBase;
+        var (_, moduleBase) = Map.ModuleAt((int)offset);
+        return moduleBase > 0 ? moduleBase : null;
+    }
+
+    /// <summary>
+    /// True when an address points at a place the capture holds, which is how a pointer field is spotted.
+    /// A saved file is one flat run of bytes; a live capture is several regions, so each one is checked.
+    /// </summary>
+    public bool PointsInside(ulong address) => Map is null
+        ? Start > 0 && address >= Start && address - Start < (ulong)Bytes.Length
+        : Map.TryOffsetAt(address, out _);
+
+    /// <summary>
+    /// The lowest and highest addresses the capture holds. A saved file is one run of bytes; a live capture
+    /// is several regions, so the range spans them.
+    /// </summary>
+    public (ulong Low, ulong High) CapturedRange() => Map is null
+        ? (Start, Start + (ulong)Bytes.Length - 1)
+        : (Map.LowAddress, Map.HighAddress);
 
     internal void Validate()
     {
@@ -568,7 +624,7 @@ public sealed class ScanSession
             if (!layout.Fits(offset, kind, bytes.Length)) continue;
             if (extras.FromOffset is ulong from && (ulong)offset < from) continue;
             if (extras.ToOffset is ulong to && (ulong)offset > to) continue;
-            if (lastMask != 0 && ((snapshot.Start + (ulong)offset) & lastMask) != lastValue) continue;
+            if (lastMask != 0 && ((snapshot.AddressAt((ulong)offset)) & lastMask) != lastValue) continue;
             examined++;
 
             if (mode != CompareMode.Unknown)
@@ -684,6 +740,44 @@ internal readonly record struct ValueFormat(ValueType Type, bool LittleEndian)
         if (Type == ValueType.Float64) return new(0, BitConverter.Int64BitsToDouble(unchecked((long)raw)));
         if (Signed && (raw & SignBit) != 0) raw = unchecked((raw ^ SignBit) - SignBit);
         return new(raw);
+    }
+
+    /// <summary>
+    /// Writes a value into bytes in this format's byte order. This is the inverse of <see cref="Read"/>,
+    /// so a value read from a capture and written back changes nothing.
+    /// </summary>
+    public void Write(ScanValue value, Span<byte> bytes)
+    {
+        switch (Type)
+        {
+            case ValueType.Int8 or ValueType.UInt8:
+                bytes[0] = (byte)value.Bits;
+                break;
+            case ValueType.Int16 or ValueType.UInt16:
+                if (LittleEndian) BinaryPrimitives.WriteUInt16LittleEndian(bytes, (ushort)value.Bits);
+                else BinaryPrimitives.WriteUInt16BigEndian(bytes, (ushort)value.Bits);
+                break;
+            case ValueType.Float32:
+                var single = BitConverter.SingleToInt32Bits((float)value.Real);
+                if (LittleEndian) BinaryPrimitives.WriteInt32LittleEndian(bytes, single);
+                else BinaryPrimitives.WriteInt32BigEndian(bytes, single);
+                break;
+            case ValueType.Int32 or ValueType.UInt32:
+                if (LittleEndian) BinaryPrimitives.WriteUInt32LittleEndian(bytes, (uint)value.Bits);
+                else BinaryPrimitives.WriteUInt32BigEndian(bytes, (uint)value.Bits);
+                break;
+            case ValueType.Float64:
+                var doubleValue = BitConverter.DoubleToInt64Bits(value.Real);
+                if (LittleEndian) BinaryPrimitives.WriteInt64LittleEndian(bytes, doubleValue);
+                else BinaryPrimitives.WriteInt64BigEndian(bytes, doubleValue);
+                break;
+            case ValueType.Int64 or ValueType.UInt64:
+                if (LittleEndian) BinaryPrimitives.WriteUInt64LittleEndian(bytes, value.Bits);
+                else BinaryPrimitives.WriteUInt64BigEndian(bytes, value.Bits);
+                break;
+            default:
+                throw new ArgumentOutOfRangeException(nameof(Type));
+        }
     }
 
     /// <summary>The value as a double for formulas. Whole numbers beyond 2^53 lose their last digits.</summary>

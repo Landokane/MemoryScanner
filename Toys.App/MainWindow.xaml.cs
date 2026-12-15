@@ -178,6 +178,7 @@ public partial class MainWindow : Window
             var snapshot = await new RawFileSource(dialog.FileName).ReadAsync(cancellation);
             var reset = _demoStep != 0 || _debugProcess is not null;
             _debugProcess = null;
+            DetachLive();
             _demoStep = 0;
             SetSnapshot(snapshot, reset);
         });
@@ -188,6 +189,7 @@ public partial class MainWindow : Window
         {
             var snapshot = await new DemoSource(false).ReadAsync(cancellation);
             _debugProcess = null;
+            DetachLive();
             SetSnapshot(snapshot, true);
             _demoStep = 1;
             SelectType(ScanType.Int32);
@@ -1164,10 +1166,13 @@ public partial class MainWindow : Window
     private void UpdateButtons()
     {
         if (FirstButton is null || ExportButton is null || ModelHint is null || RestoreButton is null || ExportAllButton is null ||
-            AddManualButton is null || QuestionBox is null) return;
+            AddManualButton is null || QuestionBox is null || AttachProcessButton is null || LiveProcessName is null) return;
         var idle = _operation is null;
         AttachDebugButton.IsEnabled = CaptureDebugButton.IsEnabled = DetachDebugButton.IsEnabled = idle;
         DebugProcessControls.Visibility = _debugProcess is null ? Visibility.Collapsed : Visibility.Visible;
+        AttachProcessButton.IsEnabled = CaptureLiveButton.IsEnabled = DetachLiveButton.IsEnabled = idle;
+        LiveProcessControls.Visibility = _liveSession is null ? Visibility.Collapsed : Visibility.Visible;
+        LiveProcessName.Text = LiveProcessText;
         var mode = SelectedMode;
         OpenButton.IsEnabled = DemoButton.IsEnabled = StartAddress.IsEnabled = ModuleBase.IsEnabled = ScanControls.IsEnabled = idle;
         AdvanceButton.IsEnabled = idle && _demoStep == 1;
@@ -1181,6 +1186,7 @@ public partial class MainWindow : Window
         ValueBox.IsEnabled = ValueBox2.IsEnabled = idle && CompareModes.NeedsValue(mode);
         AddSavedButton.IsEnabled = idle && _result is not null && Matches.SelectedItems.Count > 0;
         RemoveSavedButton.IsEnabled = idle && SavedGrid.SelectedItems.Count > 0;
+        WriteSavedButton.IsEnabled = idle && _liveSession is not null && SavedGrid.SelectedItems.Count > 0;
         SaveListButton.IsEnabled = idle && _saved.Count > 0;
         LoadListButton.IsEnabled = idle;
         RestoreButton.IsEnabled = idle && HistoryList.SelectedItem is ScanStep step && step.Number != _session.History.LastOrDefault()?.Number;

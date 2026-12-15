@@ -41,9 +41,23 @@ Opening Smart Scan results puts the last capture and its candidate set in the ma
 
 The line under **Comparison** says what the selected comparison keeps. The results area has three tabs:
 
-- **Results** pages through the matches. Double-click a row, or right-click it, to add it to your saved addresses, inspect its bytes, or copy its offset or address.
-- **Saved addresses** keeps offsets you want to watch. Give each one a description (you can edit it in the table). **Value now** reads the open capture, so it updates as you open each snapshot. **Save list** and **Load list** store the list as JSON. Saved addresses only read the capture files; nothing is written back.
+- **Results** pages through the matches. Double-click a row, or right-click it, to add it to your saved addresses, inspect its bytes, write a value into an attached process, or copy its offset or address.
+- **Saved addresses** keeps offsets you want to watch. Give each one a description (you can edit it in the table). **Value now** reads the open capture, so it updates as you open each snapshot. **Save list** and **Load list** store the list as JSON. Saved addresses only read the capture; only **Write value…** changes a live process.
 - **History** lists each scan step: the comparison, the capture, and how many matches it left. Select a step and choose **Go back to this step** (or double-click it) to return to that point. Later steps are removed.
+
+## Attach to a running process
+
+**Attach process** opens a running program and reads its memory, so the scanner works on a live target as well as on a saved file.
+
+1. Click **Attach process** and pick a program from the list. Type part of its name to narrow the list. **Allow writing to the process memory** is off by default; turn it on to change values in the target.
+2. The app reads the target's readable memory and shows it as a capture, with the real virtual address and the module offset for every match.
+3. Run **First Scan** as usual, then click **Capture again** to read the process again, and **Next Scan** to compare the two readings.
+
+A process owned by another user, or one running elevated, can only be opened by an administrator. Writing needs the same rights.
+
+The parts of memory that are read are chosen the first time and reused after that, so two readings line up even though the process keeps growing. The program's own modules are read first, then the heap, then mapped files. When the target holds more memory than the app will hold at once, the status line says how much was left out.
+
+**Write value…** on a result row or a saved address asks for the new value and puts it in the attached process, in that row's own type and byte order. If the page refuses the write, **Lift the page protection if the write is refused** changes the protection for the write and puts it back afterwards. Only the running process is changed; nothing is written to any file, and no code is injected into the target.
 
 ### Scan options and value types
 
@@ -55,23 +69,23 @@ The line under **Comparison** says what the selected comparison keeps. The resul
 
 ### Saved-address table
 
-Add rows from results or with **Add address manually**. Each row can have a **group** (rows with the same group are listed together), a **color**, a **Show as** format (hex, signed, unsigned), and **Watch**, which marks ▲ or ▼ when the value changes between captures you open. **Table notes** are saved with the list. Saved addresses only read capture files.
+Add rows from results or with **Add address manually**. Each row can have a **group** (rows with the same group are listed together), a **color**, a **Show as** format (hex, signed, unsigned), and **Watch**, which marks ▲ or ▼ when the value changes between captures you open. **Table notes** are saved with the list. Saved addresses read the capture; only **Write value…** changes an attached process.
 
 ### Settings and hotkeys
 
 **Settings** (top right) sets the starting value type, comparison, byte order, alignment, Hex, and case; what All searches; whether to start in Advanced; and whether to keep your saved-address list between sessions. Hotkeys default to **F5** First Scan, **F6** Next Scan, **F7** Undo, and **F8** Add to saved, and can be changed. Settings and the kept list are stored in `%LOCALAPPDATA%\Toys`. API keys are never saved.
 
-Address = snapshot start address + file offset. Module offset = address − module base. If you leave the module base blank, the module-offset column stays blank. The grid shows 500 matches per page. Use the page buttons or enter a page number to jump to it. Next Scan retains candidates across all pages. CSV exports the visible page; **Export all** (Advanced) exports every match.
+Address = snapshot start address + file offset. Module offset = address − module base. If you leave the module base blank, the module-offset column stays blank. A live capture holds several separate regions, so each row shows the address that region's bytes really had, and the module offset comes from the module that holds it. The grid shows 500 matches per page. Use the page buttons or enter a page number to jump to it. Next Scan retains candidates across all pages. CSV exports the visible page; **Export all** (Advanced) exports every match.
 
 ## Capture tools
 
-Click **Capture tools** (top right), or right-click a result and choose **Show in hex view** or **Structure view from here**. The window has five tabs, and all of them only read files:
+Click **Capture tools** (top right), or right-click a result and choose **Show in hex view** or **Structure view from here**. The window has five tabs, and all of them only read the open capture:
 
 - **Hex view** shows the whole capture, 16 bytes per line. Amber lines changed since the previous capture; green lines hold a saved address, named on the right. **Ctrl+G** goes to a file offset or address. **Find** looks for text, UTF-16 text, or bytes such as `48 ?? 05`; **F3** finds the next match.
 - **Change heatmap** compares the open capture with the previous one (or any capture file). The strip is the whole file from left to right; brighter means more bytes changed. Click it, or double-click a changed region, to jump there in the hex view.
 - **Value timeline** reads every saved address in a list of captures (oldest first), shows a table and a chart for the selected row, and exports CSV.
 - **Structure view** reads the bytes at an offset as fields. **Guess fields** suggests text, whole numbers, decimals, and 8-byte values that point back into the capture. Rename and retype fields, **Save layout** to reuse it at any offset, and **Add to saved addresses** to follow a field.
-- **Pointer paths** finds chains of pointers inside the capture that reach a target address, the way Cheat Engine's pointer scanner works — but only on the saved bytes, never a running game. Set a **target address** (or **Use hex view line**), pick a pointer size, max offset, depth, and alignment, and optionally limit the **static** base region. Results list shortest, smallest-offset chains first as `[[base]+off]+off = target`. Double-click a row to jump to its base; right-click to copy the expression.
+- **Pointer paths** finds chains of pointers inside the capture that reach a target address, the way Cheat Engine's pointer scanner works. Set a **target address** (or **Use hex view line**), pick a pointer size, max offset, depth, and alignment, and optionally limit the **static** base region. Results list shortest, smallest-offset chains first as `[[base]+off]+off = target`. Double-click a row to jump to its base; right-click to copy the expression.
 
 ## Scan assistant
 
@@ -123,10 +137,15 @@ From the extracted folder in PowerShell:
 .\Toys.Cli.exe --demo
 .\Toys.Cli.exe .\first.bin --type Int32 --value 100 --next .\second.bin --compare Decreased --csv .\decreased.csv
 .\Toys.Cli.exe .\first.bin --type Int32 --value 100 --next .\second.bin --compare DecreasedBy --next-value 25
+.\Toys.Cli.exe --attach 1234 --type Int32 --value 100
+.\Toys.Cli.exe --attach game --type Int32 --value 100 --recapture --compare Decreased
+.\Toys.Cli.exe --attach game --type Int32 --write 0x140001040=100
 .\Toys.Cli.exe --disasm demo --at start --count 40
 .\Toys.Cli.exe --overview C:\Windows\System32\notepad.exe
 .\Toys.Cli.exe --report demo --out .\demo-report.html
 ```
+
+`--attach` takes a process number or a name and scans that process's memory. `--recapture` reads it again and compares the two readings. `--write <address>=<value>` puts a value at an address in the process, in the type given by `--type`.
 
 `--disasm` reads a `.exe` or `.dll` (or the built-in `demo`) and prints JSON with its sections, counts, and a listing starting at `--at`. `--overview` prints the same facts, protections, section entropy, import hints, and hashes as the Overview tab. `--report` writes a Markdown (`.md`) or HTML (`.html`) report to a new file; it won't overwrite an existing one.
 
