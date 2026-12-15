@@ -86,7 +86,7 @@ Flush
 
 # ---- README that travels with the chunks (regenerated each run) ----
 $readme = @'
-README FOR UPLOAD — MemoryScanner
+README FOR UPLOAD — Toys
 =================================
 
 How to read these files
@@ -104,7 +104,7 @@ Stack
 - Tests              : MSTest.
 - Build/test/publish all require:  -p:ScannerFramework=net10.0
 
-Projects (see MemoryScanner.sln)
+Projects (see Toys.sln)
 --------------------------------
 - Scanner.Core     : all logic, no UI (scanning, capture tools, AI prompt building,
                      and the static PE disassembler under Disassembly/).
@@ -117,13 +117,13 @@ See HANDOFF.md (in the dump) for the fuller tour and version history.
 
 Naming — important for a rename pass
 ------------------------------------
-The product / assembly / namespace root is "MemoryScanner":
-  - Assemblies and namespaces are MemoryScanner.* (e.g. MemoryScanner.Core, MemoryScanner.App).
-  - The executable is MemoryScanner.exe; the CLI is MemoryScanner.Cli.exe.
+The product / assembly / namespace root is "Toys":
+  - Assemblies and namespaces are Toys.* (e.g. Toys.Core, Toys.App).
+  - The executable is Toys.exe; the CLI is Toys.Cli.exe.
   - The WPF main window's on-screen Title is the string "Toys", but that is only the window
     caption. It is NOT the exe name, the namespace root, or an identifier prefix.
 There is no "toy1" here: no toy1 exe, no toy1 types, no t1_ prefix, no toy1.lock, no toy1svc
-service. If you were given a toy1-style template, ignore it and treat "MemoryScanner" as the
+service. If you were given a toy1-style template, ignore it and treat "Toys" as the
 root for any rename.
 
 Scope (so suggestions stay in bounds)

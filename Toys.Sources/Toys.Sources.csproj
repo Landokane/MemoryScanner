@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><RootNamespace>Toys.Sources</RootNamespace></PropertyGroup><ItemGroup><ProjectReference Include="../Toys.Core/Toys.Core.csproj" /></ItemGroup></Project>

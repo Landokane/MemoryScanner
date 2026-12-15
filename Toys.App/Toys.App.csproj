@@ -1,0 +1,15 @@
+<Project Sdk="Microsoft.NET.Sdk">
+  <PropertyGroup>
+    <OutputType>WinExe</OutputType>
+    <TargetFramework>$(ScannerFramework)-windows</TargetFramework>
+    <UseWPF>true</UseWPF>
+    <AssemblyName>Toys</AssemblyName>
+    <Product>Toys</Product>
+    <RootNamespace>Toys.App</RootNamespace>
+    <AssemblyTitle>Toys</AssemblyTitle>
+    <Description>Windows analysis, PE inspection, and cooperative debug diagnostics.</Description>
+    <Company />
+  </PropertyGroup>
+  <ItemGroup><ProjectReference Include="../Toys.Sources/Toys.Sources.csproj" /></ItemGroup>
+  <ItemGroup><Resource Include="Fonts/PixelKeysMicro.ttf" /></ItemGroup>
+</Project>

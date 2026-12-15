@@ -1,5 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk">
-  <ItemGroup>
-    <PackageReference Include="Iced" Version="1.22.0" />
-  </ItemGroup>
-</Project>

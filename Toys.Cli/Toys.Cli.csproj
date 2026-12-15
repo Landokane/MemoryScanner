@@ -1,0 +1,1 @@
+<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><AssemblyName>Toys.Cli</AssemblyName><RootNamespace>Toys.Cli</RootNamespace><AssemblyTitle>Toys</AssemblyTitle><Product>Toys</Product></PropertyGroup><ItemGroup><ProjectReference Include="../Toys.Sources/Toys.Sources.csproj" /></ItemGroup></Project>

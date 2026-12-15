@@ -1,1 +1,0 @@
-<Project Sdk="Microsoft.NET.Sdk"><PropertyGroup><OutputType>Exe</OutputType><AssemblyName>MemoryScanner.Cli</AssemblyName></PropertyGroup><ItemGroup><ProjectReference Include="../Scanner.Sources/Scanner.Sources.csproj" /></ItemGroup></Project>

@@ -1,4 +1,4 @@
-# MemoryScanner handoff
+# Toys handoff
 
 Read this first. It explains what the project is, how it's laid out, and how to build and test it.
 
@@ -24,7 +24,7 @@ The Attach debug workflow reads a .msnap file exported by a cooperating developm
 Every command needs `-p:ScannerFramework=net10.0`, because only the .NET 10 SDK is installed.
 
 ```
-dotnet build MemoryScanner.sln -c Release -p:ScannerFramework=net10.0
+dotnet build Toys.sln -c Release -p:ScannerFramework=net10.0
 dotnet test Scanner.Tests/Scanner.Tests.csproj -c Release -p:ScannerFramework=net10.0 --no-build
 dotnet publish Scanner.App/Scanner.App.csproj -c Release -r win-x64 --self-contained -p:ScannerFramework=net10.0 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish/app
 ```
@@ -56,7 +56,7 @@ Publish `Scanner.Cli` the same way, with `-o publish/cli`.
 - Big captures keep fewer undo steps (`ScanSession.HistoryFor`).
 - The value timeline holds at most 4 GB of captures.
 - Disassembly window gains:
-  - **Database**: auto-saves names, comments, bookmarks, and notes per file SHA-256 to `%LOCALAPPDATA%\MemoryScanner\Databases`. Each save keeps the previous copy as a backup, and the menu has save, reload, restore, clear, import, and export. Notes JSON is now v3; v1 and v2 still load.
+  - **Database**: auto-saves names, comments, bookmarks, and notes per file SHA-256 to `%LOCALAPPDATA%\Toys\Databases`. Each save keeps the previous copy as a backup, and the menu has save, reload, restore, clear, import, and export. Notes JSON is now v3; v1 and v2 still load.
   - **Bookmarks**: Ctrl+D, a Bookmarks tab, and the `bm` command.
   - **Calculator**: `? expr` in the command bar. It does 64-bit math with names, `base`, and `here`, and shows the value's RVA, section, and file offset.
 
@@ -75,7 +75,7 @@ Keep each provider ID and its metric IDs and units stable so comparisons remain 
 WindowsKernelTelemetry.cs supplies Windows system-wide counters. The JSON report uses schema version 1 and includes the current sample and optional baseline.
 
 ## Attach to an opt-in debug feed
-Run `MemoryScanner.Cli.exe --debug-feed-demo`. Open the printed .msnap file with **Attach debug**. Run a First Scan for Int32 value 100. Press Enter in the demo, click **Capture again**, and run Next Scan. **Detach** keeps the last capture available.
+Run `Toys.Cli.exe --debug-feed-demo`. Open the printed .msnap file with **Attach debug**. Run a First Scan for Int32 value 100. Press Enter in the demo, click **Capture again**, and run Next Scan. **Detach** keeps the last capture available.
 
 For a .NET debug build, instantiate `DebugSnapshotFeed` once with a diagnostics directory and call `PublishAsync` with an immutable buffer of fields the game chooses to expose. Keep the binary layout stable during a session. Publish updates serially.
 
