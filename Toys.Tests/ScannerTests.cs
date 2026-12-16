@@ -287,6 +287,56 @@ public sealed class ScannerTests
         Assert.AreEqual("One candidate.", await clientModel.ExplainAsync(provider, expectedKey, choice, result, guidedCounts: [3, 2, 1]));
     }
 
+    [TestMethod]
+    public async Task OpenRouterListsModelsAndSendsOnlyScanStatistics()
+    {
+        const string modelId = "cognitivecomputations/dolphin-mistral-24b-venice-edition";
+        const string expectedKey = "openrouter-session-key";
+        var requests = 0;
+        using var handler = new StubHttp((request, body) =>
+        {
+            requests++;
+            Assert.AreEqual("openrouter.ai", request.RequestUri?.Host);
+            Assert.AreEqual(expectedKey, request.Headers.Authorization?.Parameter);
+            if (request.Method == HttpMethod.Get)
+            {
+                Assert.AreEqual("/api/v1/models", request.RequestUri?.AbsolutePath);
+                Assert.IsNull(body);
+                return new HttpResponseMessage(HttpStatusCode.OK)
+                {
+                    Content = new StringContent(
+                        "{\"data\":[{\"id\":\"" + modelId + "\",\"name\":\"Uncensored\"},{\"id\":\"vendor/embed-small\",\"name\":\"Embedding\"}]}")
+                };
+            }
+
+            Assert.AreEqual("/api/v1/chat/completions", request.RequestUri?.AbsolutePath);
+            Assert.IsNotNull(body);
+            StringAssert.Contains(body, modelId);
+            StringAssert.Contains(body, "\"role\":\"system\"");
+            StringAssert.Contains(body, "\"role\":\"user\"");
+            StringAssert.Contains(body, "Matched: 1");
+            StringAssert.Contains(body, "3, 2, 1");
+            Assert.IsFalse(body.Contains("private-capture.bin") || body.Contains("FEDCBA98") ||
+                body.Contains(expectedKey) || body.Contains("\"13\""));
+            return new HttpResponseMessage(HttpStatusCode.OK)
+            {
+                Content = new StringContent("""{"choices":[{"message":{"content":"One candidate."}}]}""")
+            };
+        });
+        using var client = new HttpClient(handler);
+        var cloud = new CloudScanModel(client);
+        var models = await cloud.ListAsync(CloudProvider.OpenRouter, expectedKey);
+        var choice = models.Single();
+        Assert.AreEqual(modelId, choice.Id);
+        StringAssert.Contains(choice.Label, "Uncensored");
+
+        var result = new ScanSession().First(new("private-capture.bin", new byte[] { 13 }, 0xFEDCBA98),
+            new(ScanType.UInt8), CompareMode.Exact, "13");
+        Assert.AreEqual("One candidate.", await cloud.ExplainAsync(CloudProvider.OpenRouter, expectedKey, choice,
+            result, guidedCounts: [3, 2, 1]));
+        Assert.AreEqual(2, requests);
+    }
+
     private sealed class StubHttp(Func<HttpRequestMessage, string?, HttpResponseMessage> reply) : HttpMessageHandler
     {
         protected override async Task<HttpResponseMessage> SendAsync(HttpRequestMessage request, CancellationToken cancellationToken) =>

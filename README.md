@@ -92,7 +92,7 @@ Click **Capture tools** (top right), or right-click a result and choose **Show i
 **Summary** explains the actual match count, how widely the matches are spread, and a reasonable next step. It works without any model. **Ask AI** can request another explanation from the provider and model that you select.
 
 - **Ollama on this PC** connects to `127.0.0.1:11434`. Start [Ollama](https://ollama.com/download/windows), install a model of your choice, and click **Find models**. Installed choices appear by size. For a local-only Ollama setup, see the [Ollama FAQ](https://docs.ollama.com/faq).
-- **OpenAI API** and **Anthropic API** let users bring their own provider API key. Choose a provider, enter an API key, click **Find models**, and choose a text model returned by that account. After a scan, click **Ask AI**. The key is held in the app for the current session and cleared when switching providers. The app sends requests directly to the selected provider. Chat subscriptions and API billing are managed separately. See [OpenAI billing](https://help.openai.com/en/articles/9039756-managing-billing-for-chatgpt-and-the-api-platform) and [Anthropic billing](https://support.claude.com/en/articles/9876003).
+- **OpenAI API**, **Anthropic API**, and **OpenRouter API** let users bring their own provider API key. Choose a provider, enter an API key, click **Find models**, and choose a text model returned by that account. OpenRouter includes `cognitivecomputations/dolphin-mistral-24b-venice-edition`. After a scan, click **Ask AI**. The key is held in the app for the current session and cleared when switching providers. The app sends requests directly to the selected provider. Chat subscriptions and API billing are managed separately.
 - **Copy brief** copies a short prompt and the scan totals to your clipboard. Paste it into the chat app you already use, with your existing subscription if you have one. This button makes no provider request.
 
 An explanation request contains the selected scan type, comparison, and aggregate counts. Snapshot bytes, row values, filenames, and addresses stay out of the request. The app displays the response as text. Cloud requests can incur charges through the selected API account.
@@ -183,14 +183,14 @@ Open `Toys.sln` in Visual Studio with the .NET desktop development workload, or 
 
 ```powershell
 dotnet build Toys.sln -c Release
-dotnet test Scanner.Tests\Scanner.Tests.csproj -c Release
-dotnet publish Scanner.App\Scanner.App.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
+dotnet test Toys.Tests\Toys.Tests.csproj -c Release
+dotnet publish Toys.App\Toys.App.csproj -c Release -r win-x64 --self-contained -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true
 ```
 
-The downloadable Windows build uses .NET 10. To reproduce that target with the .NET 10 SDK, add `-p:ScannerFramework=net10.0` to the commands above. To publish the CLI, replace the app project path with `Scanner.Cli\Scanner.Cli.csproj`.
+The downloadable Windows build uses .NET 10. To reproduce that target with the .NET 10 SDK, add `-p:ToysFramework=net10.0` to the commands above. To publish the CLI, replace the app project path with `Toys.Cli\Toys.Cli.csproj`.
 
-- `Scanner.Core` owns value decoding, comparisons, candidate tracking, and CSV formatting.
-- `Scanner.Sources` reads raw snapshot files and provides demo captures.
-- `Scanner.App` is the WPF desktop interface.
-- `Scanner.Cli` runs the shared engine from scripts.
-- `Scanner.Tests` checks numeric precision, address metadata, repeat scans, cancellation, and demo output.
+- `Toys.Core` owns value decoding, comparisons, candidate tracking, and CSV formatting.
+- `Toys.Sources` reads raw snapshot files and provides demo captures.
+- `Toys.App` is the WPF desktop interface.
+- `Toys.Cli` runs the shared engine from scripts.
+- `Toys.Tests` checks numeric precision, address metadata, repeat scans, cancellation, and demo output.

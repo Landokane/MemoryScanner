@@ -39,22 +39,22 @@ Windows notes that cost time to find:
 ## Projects
 | Project | What's in it |
 |---|---|
-| `Scanner.Core` | All the logic, with no UI. Scanning (`ScanSession.cs`, `ScanLayout`, `ScanFormula`), saved addresses, capture tools (`CaptureTools.cs`), AI prompt building (`ScanAdvice.cs`, `ScriptWriter`), the live attacher (`Live/`), and the static disassembler in `Disassembly/`: `PeImage`, `CodeAnalysis`, `FunctionGraph`, `PeOverview`, `ExpressionCalculator`, `NotesDatabase`, and `DisasmCommand`. |
-| `Scanner.Sources` | Snapshot loaders: `RawFileSource`, `LiveProcessSource`, and the `DemoSource` demo data. |
-| `Scanner.App` | The WPF app. Windows: `MainWindow` (the scanner), `CaptureToolsWindow`, `DisassemblerWindow`, `InspectorWindow`, `AddonWindow`, `ProcessPickerWindow`, `WriteValueWindow`, and `SettingsWindow`. `AiConnection` handles Ollama, OpenAI, and Anthropic. `HelpBubble` shows the pop-up help for the **?** buttons. |
-| `Scanner.Cli` | A command-line scanner. `--help` exits 1 on purpose. `--attach <pid\|name>`, `--recapture`, and `--write <address>=<value>` work on a running process. |
-| `Scanner.Tests` | MSTest suite. |
+| `Toys.Core` | All the logic, with no UI. Scanning (`ScanSession.cs`, `ScanLayout`, `ScanFormula`), saved addresses, capture tools (`CaptureTools.cs`), AI prompt building (`ScanAdvice.cs`, `ScriptWriter`), the live attacher (`Live/`), and the static disassembler in `Disassembly/`: `PeImage`, `CodeAnalysis`, `FunctionGraph`, `PeOverview`, `ExpressionCalculator`, `NotesDatabase`, and `DisasmCommand`. |
+| `Toys.Sources` | Snapshot loaders: `RawFileSource`, `LiveProcessSource`, and the `DemoSource` demo data. |
+| `Toys.App` | The WPF app. Windows: `MainWindow` (the scanner), `CaptureToolsWindow`, `DisassemblerWindow`, `InspectorWindow`, `AddonWindow`, `ProcessPickerWindow`, `WriteValueWindow`, and `SettingsWindow`. `AiConnection` handles Ollama, OpenAI, Anthropic, and OpenRouter. `HelpBubble` shows the pop-up help for the **?** buttons. |
+| `Toys.Cli` | A command-line scanner. `--help` exits 1 on purpose. `--attach <pid\|name>`, `--recapture`, and `--write <address>=<value>` work on a running process. |
+| `Toys.Tests` | MSTest suite. |
 
 ## Build, test, publish
-Every command needs `-p:ScannerFramework=net10.0`, because only the .NET 10 SDK is installed.
+Every command needs `-p:ToysFramework=net10.0`, because only the .NET 10 SDK is installed.
 
 ```
-dotnet build Toys.sln -c Release -p:ScannerFramework=net10.0
-dotnet test Scanner.Tests/Scanner.Tests.csproj -c Release -p:ScannerFramework=net10.0 --no-build
-dotnet publish Scanner.App/Scanner.App.csproj -c Release -r win-x64 --self-contained -p:ScannerFramework=net10.0 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish/app
+dotnet build Toys.sln -c Release -p:ToysFramework=net10.0
+dotnet test Toys.Tests/Toys.Tests.csproj -c Release -p:ToysFramework=net10.0 --no-build
+dotnet publish Toys.App/Toys.App.csproj -c Release -r win-x64 --self-contained -p:ToysFramework=net10.0 -p:PublishSingleFile=true -p:IncludeNativeLibrariesForSelfExtract=true -p:EnableCompressionInSingleFile=true -o publish/app
 ```
 
-Publish `Scanner.Cli` the same way, with `-o publish/cli`.
+Publish `Toys.Cli` the same way, with `-o publish/cli`.
 
 ## Feature history
 **v8: Cheat Engine–style static features**
@@ -96,7 +96,7 @@ Publish `Scanner.Cli` the same way, with `-o publish/cli`.
 The newest windows were checked with off-screen WPF tests, not clicked through on screen.
 
 ## System Inspection telemetry
-The Kernel telemetry tab uses ISystemTelemetryProvider from Scanner.Core/SystemTelemetry.cs.
+The Kernel telemetry tab uses ISystemTelemetryProvider from Toys.Core/SystemTelemetry.cs.
 Register additional provider instances in the InitializeTelemetry call in SystemInspectionWindow.xaml.cs.
 Keep each provider ID and its metric IDs and units stable so comparisons remain valid when labels change.
 WindowsKernelTelemetry.cs supplies Windows system-wide counters. The JSON report uses schema version 1 and includes the current sample and optional baseline.

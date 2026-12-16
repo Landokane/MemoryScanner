@@ -24,7 +24,7 @@ public sealed class AiConnection
     public CloudProvider? Provider { get; private set; }
     public AssistantModel? Model { get; private set; }
     public bool IsReady => Model is not null && (Provider is null || _key.Length > 0);
-    public string ProviderName => Provider switch { CloudProvider.OpenAI => "OpenAI", CloudProvider.Anthropic => "Anthropic", _ => "Ollama on this PC" };
+    public string ProviderName => Provider switch { CloudProvider.OpenAI => "OpenAI", CloudProvider.Anthropic => "Anthropic", CloudProvider.OpenRouter => "OpenRouter", _ => "Ollama on this PC" };
     public string Summary => IsReady ? $"{ProviderName} · {Model!.Id}" : "No AI model selected";
     public bool SendsOffThisPc => Provider is not null;
 

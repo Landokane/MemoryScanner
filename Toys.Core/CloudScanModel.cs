@@ -6,7 +6,7 @@ using System.Text.Json.Serialization;
 
 namespace Toys.Core;
 
-public enum CloudProvider { OpenAI, Anthropic }
+public enum CloudProvider { OpenAI, Anthropic, OpenRouter }
 
 public sealed class CloudScanModel(HttpClient client)
 {
@@ -17,9 +17,13 @@ public sealed class CloudScanModel(HttpClient client)
         string? cursor = null;
         for (var page = 0; page < 10; page++)
         {
-            var url = provider == CloudProvider.OpenAI ? "https://api.openai.com/v1/models"
-                : "https://api.anthropic.com/v1/models?limit=100" +
-                    (cursor is null ? "" : "&after_id=" + Uri.EscapeDataString(cursor));
+            var url = provider switch
+            {
+                CloudProvider.OpenAI => "https://api.openai.com/v1/models",
+                CloudProvider.OpenRouter => "https://openrouter.ai/api/v1/models",
+                _ => "https://api.anthropic.com/v1/models?limit=100" +
+                    (cursor is null ? "" : "&after_id=" + Uri.EscapeDataString(cursor))
+            };
             using var request = Request(provider, HttpMethod.Get, url, key);
             using var response = await SendAsync(request, cancellation);
             var models = await response.Content.ReadFromJsonAsync<ModelPage>(cancellation);
@@ -28,10 +32,13 @@ public sealed class CloudScanModel(HttpClient client)
                 foreach (var model in models.Data)
                 {
                     if (model.Id is not string id || !IsTextModel(provider, id)) continue;
-                    found.Add(new(id, string.IsNullOrWhiteSpace(model.DisplayName) ? id : model.DisplayName + " · " + id));
+                    var label = provider == CloudProvider.OpenRouter
+                        ? (string.IsNullOrWhiteSpace(model.Name) ? id : model.Name + " · " + id)
+                        : (string.IsNullOrWhiteSpace(model.DisplayName) ? id : model.DisplayName + " · " + id);
+                    found.Add(new(id, label));
                 }
             }
-            if (provider == CloudProvider.OpenAI || models is not { HasMore: true, LastId.Length: > 0 } ||
+            if (provider is CloudProvider.OpenAI or CloudProvider.OpenRouter || models is not { HasMore: true, LastId.Length: > 0 } ||
                 models.LastId == cursor) break;
             cursor = models.LastId;
         }
@@ -52,20 +59,36 @@ public sealed class CloudScanModel(HttpClient client)
         int maxTokens, CancellationToken cancellation = default)
     {
         if (!IsTextModel(provider, model.Id)) throw new ArgumentException("Select a supported text model.");
-        var url = provider == CloudProvider.OpenAI ? "https://api.openai.com/v1/responses"
-            : "https://api.anthropic.com/v1/messages";
+        var url = provider switch
+        {
+            CloudProvider.OpenAI => "https://api.openai.com/v1/responses",
+            CloudProvider.OpenRouter => "https://openrouter.ai/api/v1/chat/completions",
+            _ => "https://api.anthropic.com/v1/messages"
+        };
         using var request = Request(provider, HttpMethod.Post, url, key);
-        request.Content = provider == CloudProvider.OpenAI
-            ? JsonContent.Create(new { model = model.Id, instructions, input, store = false, max_output_tokens = maxTokens })
-            : JsonContent.Create(new { model = model.Id, system = instructions, max_tokens = maxTokens,
-                messages = new[] { new { role = "user", content = input } } });
+        request.Content = provider switch
+        {
+            CloudProvider.OpenAI => JsonContent.Create(new { model = model.Id, instructions, input, store = false, max_output_tokens = maxTokens }),
+            CloudProvider.OpenRouter => JsonContent.Create(new
+            {
+                model = model.Id,
+                max_tokens = maxTokens,
+                messages = new[] { new { role = "system", content = instructions }, new { role = "user", content = input } }
+            }),
+            _ => JsonContent.Create(new { model = model.Id, system = instructions, max_tokens = maxTokens,
+                messages = new[] { new { role = "user", content = input } } })
+        };
         using var response = await SendAsync(request, cancellation);
         using var json = await JsonDocument.ParseAsync(await response.Content.ReadAsStreamAsync(cancellation),
             cancellationToken: cancellation);
-        var output = provider == CloudProvider.OpenAI
-            ? Elements(json.RootElement, "output").SelectMany(item => Elements(item, "content"))
-                .Where(item => Text(item, "type") == "output_text").Select(item => Text(item, "text"))
-            : Elements(json.RootElement, "content").Where(item => Text(item, "type") == "text").Select(item => Text(item, "text"));
+        var output = provider switch
+        {
+            CloudProvider.OpenAI => Elements(json.RootElement, "output").SelectMany(item => Elements(item, "content"))
+                .Where(item => Text(item, "type") == "output_text").Select(item => Text(item, "text")),
+            CloudProvider.OpenRouter => Elements(json.RootElement, "choices")
+                .Select(choice => NestedText(choice, "message", "content")).Where(text => text is not null),
+            _ => Elements(json.RootElement, "content").Where(item => Text(item, "type") == "text").Select(item => Text(item, "text"))
+        };
         var answer = string.Join("\n", output.Where(text => !string.IsNullOrWhiteSpace(text))).Trim();
         if (answer.Length == 0) throw new InvalidOperationException("The selected model returned no explanation. Try another text model.");
         return answer;
@@ -77,7 +100,7 @@ public sealed class CloudScanModel(HttpClient client)
         if (key.Length is < 1 or > 512 || key.Any(character => character is < '!' or > '~'))
             throw new ArgumentException("Enter your provider's API key.");
         var request = new HttpRequestMessage(method, url);
-        if (provider == CloudProvider.OpenAI)
+        if (provider is CloudProvider.OpenAI or CloudProvider.OpenRouter)
             request.Headers.Authorization = new AuthenticationHeaderValue("Bearer", key);
         else
         {
@@ -105,9 +128,14 @@ public sealed class CloudScanModel(HttpClient client)
     private static bool IsTextModel(CloudProvider provider, string id)
     {
         if (provider == CloudProvider.Anthropic) return id.StartsWith("claude-", StringComparison.Ordinal);
+        if (provider == CloudProvider.OpenRouter)
+            return !ExcludedOpenRouterModels.Any(part => id.Contains(part, StringComparison.OrdinalIgnoreCase));
         return (id.StartsWith("gpt-", StringComparison.Ordinal) || id.Length > 1 && id[0] == 'o' && char.IsAsciiDigit(id[1])) &&
             !ExcludedOpenAIModels.Any(part => id.Contains(part, StringComparison.OrdinalIgnoreCase));
     }
+
+    private static readonly string[] ExcludedOpenRouterModels =
+        ["embedding", "embed", "rerank", "moderation", "whisper", "tts", "audio", "image"];
 
     private static readonly string[] ExcludedOpenAIModels =
         ["image", "audio", "realtime", "transcribe", "tts", "search", "embedding", "moderation", "instruct", "deep-research", "codex", "computer-use"];
@@ -120,11 +148,20 @@ public sealed class CloudScanModel(HttpClient client)
         parent.ValueKind == JsonValueKind.Object && parent.TryGetProperty(name, out var item) && item.ValueKind == JsonValueKind.String
             ? item.GetString() : null;
 
+    private static string? NestedText(JsonElement parent, string objectName, string textName) =>
+        parent.ValueKind == JsonValueKind.Object &&
+        parent.TryGetProperty(objectName, out var child) &&
+        child.ValueKind == JsonValueKind.Object &&
+        child.TryGetProperty(textName, out var text) &&
+        text.ValueKind == JsonValueKind.String
+            ? text.GetString() : null;
+
     private sealed record ModelPage(
         [property: JsonPropertyName("data")] ModelEntry[]? Data,
         [property: JsonPropertyName("has_more")] bool HasMore,
         [property: JsonPropertyName("last_id")] string? LastId);
     private sealed record ModelEntry(
         [property: JsonPropertyName("id")] string? Id,
-        [property: JsonPropertyName("display_name")] string? DisplayName);
+        [property: JsonPropertyName("display_name")] string? DisplayName,
+        [property: JsonPropertyName("name")] string? Name);
 }

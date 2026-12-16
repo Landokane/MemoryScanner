@@ -635,6 +635,7 @@ public partial class MainWindow : Window
     {
         1 => CloudProvider.OpenAI,
         2 => CloudProvider.Anthropic,
+        3 => CloudProvider.OpenRouter,
         _ => null
     };
 
